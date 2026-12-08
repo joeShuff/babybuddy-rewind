@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Baby Buddy Rewind</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#fff;--plum:#1d1033;--butter:#ffe27a;--a:#5b2bd9;--b:#ff5c93;
+ font-family:"Bricolage Grotesque",ui-rounded,"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:var(--plum);color:var(--ink);-webkit-tap-highlight-color:transparent}
+body{display:flex;align-items:center;justify-content:center;overflow:hidden}
+button,select{font:inherit;color:inherit}
+/* picker */
+.pick{width:min(420px,100%);padding:32px 28px;display:flex;flex-direction:column;gap:18px;
+ padding-top:max(32px,env(safe-area-inset-top));padding-bottom:max(32px,env(safe-area-inset-bottom))}
+.pick h1{font-size:clamp(44px,13vw,64px);line-height:.95;font-weight:800;letter-spacing:-.03em}
+.pick p{opacity:.75;font-size:17px;line-height:1.4}
+.pick label{display:flex;flex-direction:column;gap:6px;font-size:15px;opacity:.9}
+.pick select{appearance:none;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.25);border-radius:14px;padding:14px 16px;font-size:20px;font-weight:600}
+.pick select option{color:#000}
+.go{margin-top:6px;border:0;border-radius:999px;padding:18px 24px;font-size:20px;font-weight:800;background:var(--butter);color:var(--plum);cursor:pointer}
+.go:disabled{opacity:.5}
+.go:focus-visible,.x:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.msg{font-size:15px;min-height:1.4em}.msg.err{color:#ffb3b3}
+/* story */
+.story{position:relative;width:100%;max-width:440px;height:100dvh;max-height:880px;overflow:hidden;
+ background:linear-gradient(165deg,var(--a),var(--b));user-select:none;touch-action:manipulation}
+@media(min-width:480px){.story{border-radius:28px;box-shadow:0 30px 80px #0008}}
+.blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.45;animation:drift 14s ease-in-out infinite alternate}
+.blob.one{width:300px;height:300px;background:var(--b);top:-60px;right:-90px}
+.blob.two{width:260px;height:260px;background:var(--butter);bottom:-80px;left:-80px;opacity:.28;animation-delay:-6s}
+@keyframes drift{to{transform:translate(-40px,50px) scale(1.15)}}
+.deco{position:absolute;right:-10px;bottom:70px;font-size:190px;opacity:.16;transform:rotate(-12deg);pointer-events:none;line-height:1}
+.bars{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:4px;z-index:3}
+.bar{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#fff}
+.bar.done i{width:100%}
+.bar.on i{animation:fill 6.5s linear forwards}
+.bar.on.last i{animation:none;width:100%}
+.story.hold .bar.on i{animation-play-state:paused}
+@keyframes fill{to{width:100%}}
+.x{position:absolute;top:max(24px,calc(env(safe-area-inset-top) + 14px));right:14px;z-index:4;background:rgba(0,0,0,.25);border:0;border-radius:50%;width:34px;height:34px;font-size:18px;cursor:pointer}
+.slide{position:absolute;inset:0;padding:84px 28px 40px;display:flex;flex-direction:column;justify-content:center;gap:14px;z-index:2}
+.slide>*{animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.slide>*:nth-child(2){animation-delay:.12s}.slide>*:nth-child(3){animation-delay:.24s}
+.slide>*:nth-child(4){animation-delay:.4s}.slide>*:nth-child(5){animation-delay:.55s}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}}
+h1{font-size:clamp(46px,14vw,66px);line-height:.95;font-weight:800;letter-spacing:-.035em}
+.s{font-size:21px;line-height:1.3;font-weight:600;max-width:20em}
+.s b{font-weight:800;color:var(--butter)}
+.num{font-size:clamp(88px,29vw,138px);line-height:.9;font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.num.mid{font-size:clamp(52px,17vw,78px)}
+.num small{font-size:.35em;letter-spacing:0;font-weight:600;margin-left:.15em}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.chips span{background:rgba(255,255,255,.18);backdrop-filter:blur(6px);border-radius:999px;padding:9px 15px;font-size:16px;font-weight:600}
+.chart{display:flex;align-items:flex-end;gap:3px;height:210px;margin-top:8px}
+.chart i{flex:1;height:var(--h);min-height:3px;background:rgba(255,255,255,.38);border-radius:5px 5px 0 0;transform-origin:bottom;animation:grow .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--n)*25ms + .5s)}
+.chart i.pk{background:var(--butter)}
+@keyframes grow{from{transform:scaleY(0)}}
+.axis{display:flex;justify-content:space-between;font-size:13px;opacity:.8}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tiles div{background:rgba(255,255,255,.14);border-radius:18px;padding:14px 16px}
+.tiles b{display:block;font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.tiles span{font-size:14px;opacity:.85}
+.row{display:flex;gap:10px}.row .go{flex:1;padding:14px;font-size:16px}
+.row .go.alt{background:rgba(255,255,255,.2);color:#fff}
+@media(prefers-reduced-motion:reduce){.blob,.slide>*,.chart i{animation:none}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<main class="pick" id="pick">
+  <h1>Baby Buddy<br>Rewind</h1>
+  <p>Pick a little one and a year. We’ll turn the logs into a story.</p>
+  <label>Child <select id="child"></select></label>
+  <label>Year <select id="year"></select></label>
+  <button class="go" id="play" disabled>Play rewind</button>
+  <p class="msg" id="msg">Connecting to Baby Buddy…</p>
+</main>
+
+<section class="story" id="story" hidden aria-label="Rewind story">
+  <div class="blob one"></div><div class="blob two"></div>
+  <div class="deco" id="deco" aria-hidden="true"></div>
+  <div class="bars" id="bars"></div>
+  <button class="x" id="close" aria-label="Close rewind">✕</button>
+  <div id="stage"></div>
+</section>
+
+<script>
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n).toLocaleString();
+const day = d => new Date(d).toLocaleDateString('en-CA');
+const nice = d => new Date(d).toLocaleDateString(undefined, {month:'long', day:'numeric'});
+const hrLabel = h => `${h % 12 || 12}${h < 12 ? ' am' : ' pm'}`;
+const dur = x => x.end ? Math.max(0, new Date(x.end) - new Date(x.start)) : 0;
+const hm = ms => { const m = Math.round(ms / 6e4); return m >= 60 ? `${Math.floor(m/60)}h ${m%60}m` : `${m}m`; };
+let CFG = {}, CHILDREN = [];
+
+async function api(p) {
+  const r = await fetch('/bb/' + p);
+  if (!r.ok) {
+    let e = {}; try { e = await r.json(); } catch {}
+    throw new Error(e.error || (r.status === 401 || r.status === 403 ? 'Baby Buddy rejected the API key.' : `Baby Buddy returned ${r.status}.`));
+  }
+  return r.json();
+}
+async function all(ep, q = '') {
+  let out = [], off = 0;
+  for (;;) {
+    const j = await api(`${ep}/?${q}&limit=200&offset=${off}`);
+    out = out.concat(j.results);
+    if (!j.next || !j.results.length) return out;
+    off += 200;
+  }
+}
+
+/* ---------- picker ---------- */
+async function init() {
+  const msg = $('#msg');
+  try {
+    CFG = await (await fetch('/config')).json();
+    if (!CFG.configured) throw new Error('Set BABY_BUDDY_URL and BABY_BUDDY_API_KEY, then restart the container.');
+    CHILDREN = await all('children');
+    if (!CHILDREN.length) throw new Error('No children found in Baby Buddy.');
+    $('#child').innerHTML = CHILDREN.map(c => `<option value="${c.id}">${c.first_name} ${c.last_name || ''}</option>`).join('');
+    fillYears(); msg.textContent = ''; $('#play').disabled = false;
+  } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }
+}
+function fillYears() {
+  const c = CHILDREN.find(c => c.id == $('#child').value);
+  const now = new Date().getFullYear(), from = c.birth_date ? +c.birth_date.slice(0, 4) : now;
+  const ys = []; for (let y = now; y >= from; y--) ys.push(y);
+  $('#year').innerHTML = ys.map(y => `<option>${y}</option>`).join('');
+}
+$('#child').onchange = fillYears;
+$('#play').onclick = async () => {
+  const c = CHILDREN.find(c => c.id == $('#child').value), y = +$('#year').value, msg = $('#msg');
+  $('#play').disabled = true; msg.className = 'msg';
+  try {
+    const iso = d => encodeURIComponent(d.toISOString());
+    const rng = `start_min=${iso(new Date(y, 0, 0))}&start_max=${iso(new Date(y + 1, 0, 2))}`;
+    const drng = `date_min=${y}-01-01&date_max=${y}-12-31`;
+    const q = `child=${c.id}`;
+    msg.textContent = 'Counting feeds…';   const f = await all('feedings', `${q}&${rng}`);
+    msg.textContent = 'Tallying naps…';    const s = await all('sleep', `${q}&${rng}`);
+    msg.textContent = 'Counting diapers…'; const ch = await all('changes', `${q}&${drng}`);
+    msg.textContent = 'Timing tummy time…';const t = await all('tummy-times', `${q}&${rng}`);
+    msg.textContent = 'Measuring growth…';
+    const w = await all('weight', q), h = await all('height', q);
+    msg.textContent = '';
+    start(c, y, stats(c, y, {f, s, ch, t, w, h}));
+  } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }
+  $('#play').disabled = false;
+};
+
+/* ---------- stats ---------- */
+function stats(c, y, D) {
+  const inY = d => new Date(d).getFullYear() === y;
+  const f = D.f.filter(x => inY(x.start)), s = D.s.filter(x => inY(x.start));
+  const ch = D.ch.filter(x => inY(x.time)), t = D.t.filter(x => inY(x.start));
+  const hrs = Array(24).fill(0), days = {};
+  const hit = d => { d = new Date(d); hrs[d.getHours()]++; const k = day(d); days[k] = (days[k] || 0) + 1; };
+  f.forEach(x => hit(x.start)); ch.forEach(x => hit(x.time)); s.forEach(x => hit(x.start)); t.forEach(x => hit(x.start));
+  const feedHrs = f.map(x => new Date(x.start).getHours());
+  const count = (arr, k) => arr.reduce((o, x) => (x[k] && (o[x[k]] = (o[x[k]] || 0) + 1), o), {});
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
+  const first = new Date(Math.max(new Date(y, 0, 1), c.birth_date ? new Date(c.birth_date + 'T00:00') : 0));
+  const last = new Date(Math.min(new Date(y, 11, 31, 23, 59), new Date()));
+  const span = Math.max(1, Math.ceil((last - first) / 864e5));
+  const longest = s.reduce((m, x) => dur(x) > (m ? dur(m) : -1) ? x : m, null);
+  const busy = top(days);
+  const series = (arr) => arr.filter(x => x.date).sort((a, b) => a.date.localeCompare(b.date));
+  const growth = (arr, key) => {
+    const a = series(arr), cur = a.filter(x => x.date.startsWith(y));
+    if (!cur.length) return null;
+    const prev = a.filter(x => +x.date.slice(0, 4) < y).pop();
+    const from = prev || cur[0], to = cur[cur.length - 1];
+    return { from: +from[key], to: +to[key], fromYear: !!prev, single: from === to };
+  };
+  return {
+    name: c.first_name, year: y, span, born: c.birth_date && +c.birth_date.slice(0, 4) === y,
+    feed: { n: f.length, perDay: f.length / span, method: top(count(f, 'method')), type: top(count(f, 'type')),
+      amount: f.reduce((a, x) => a + (+x.amount || 0), 0), night: feedHrs.filter(h => h < 5).length, ms: f.reduce((a, x) => a + dur(x), 0) },
+    sleep: { n: s.length, ms: s.reduce((a, x) => a + dur(x), 0), naps: s.filter(x => x.nap).length, longest },
+    diaper: { n: ch.length, wet: ch.filter(x => x.wet).length, solid: ch.filter(x => x.solid).length },
+    tummy: { n: t.length, ms: t.reduce((a, x) => a + dur(x), 0) },
+    hrs, busy: busy && { date: busy[0], n: busy[1] },
+    weight: growth(D.w, 'weight'), height: growth(D.h, 'height'),
+  };
+}
+
+/* ---------- slides ---------- */
+const num = (n, label, o = {}) => `<div class="num ${o.mid ? 'mid' : ''}" data-n="${n}" data-d="${o.d || 0}">0</div>${label ? `<p class="s">${label}</p>` : ''}`;
+const chips = a => `<div class="chips">${a.filter(Boolean).map(x => `<span>${x}</span>`).join('')}</div>`;
+
+function buildSlides(S) {
+  const L = [], n = S.name, u = CFG;
+  L.push({ c: ['#5b2bd9', '#ff5c93'], e: '🍼', h: `<p class="s">${S.year}</p><h1>${n}’s<br>year in review</h1><p class="s">${S.born ? `The year ${n} arrived.` : 'Every feed, nap and tiny milestone.'} Tap to begin.</p>` });
+  const F = S.feed;
+  if (F.n) L.push({ c: ['#e8590c', '#c2255c'], e: '🍼', h:
+    `<p class="s">${n} was fed</p>${num(F.n, `times. That’s about <b>${F.perDay.toFixed(1)} a day</b>.`)}` +
+    chips([F.method && `mostly ${F.method[0]} (${fmt(F.method[1])})`, F.type && `${F.type[0]}`, F.amount > 0 && `${fmt(F.amount)} ${u.amountUnit} logged`, F.ms > 0 && `${fmt(F.ms / 36e5)} hours feeding`]) });
+  if (F.night > 4) L.push({ c: ['#1b1464', '#4a2fa8'], e: '🌙', h:
+    `<p class="s">Between midnight and 5 am</p>${num(F.night, `feeds. Somebody was up for every single one.`)}` });
+  const Z = S.sleep;
+  if (Z.n) L.push({ c: ['#0b3d91', '#1098ad'], e: '😴', h:
+    `<p class="s">${n} slept</p>${num(Z.ms / 36e5, `hours logged. That’s <b>${(Z.ms / 864e5).toFixed(1)} full days</b>.`)}` +
+    chips([Z.naps && `${fmt(Z.naps)} naps`, Z.longest && `longest stretch ${hm(dur(Z.longest))} on ${nice(Z.longest.start)}`]) });
+  const D = S.diaper;
+  if (D.n) L.push({ c: ['#2b8a3e', '#0b7285'], e: '🧷', h:
+    `<p class="s">Diaper changes</p>${num(D.n, `That’s one every <b>${(24 * S.span / D.n).toFixed(1)} hours</b>, around the clock.`)}` +
+    chips([D.wet && `${fmt(D.wet)} wet`, D.solid && `${fmt(D.solid)} solid`]) });
+  const T = S.tummy;
+  if (T.ms > 6e4) L.push({ c: ['#c2255c', '#7048e8'], e: '💪', h:
+    `<p class="s">Tummy time</p>${num(T.ms / 6e4, `minutes of getting stronger across ${fmt(T.n)} sessions.`)}` });
+  const peak = S.hrs.indexOf(Math.max(...S.hrs)), mx = Math.max(...S.hrs);
+  if (mx) L.push({ c: ['#d9480f', '#862e9c'], e: '⏰', h:
+    `<p class="s">${n}’s busiest hour was</p><h1>${hrLabel(peak)}</h1><div class="chart">${S.hrs.map((v, i) => `<i class="${i === peak ? 'pk' : ''}" style="--h:${v / mx * 100}%;--n:${i}"></i>`).join('')}</div><div class="axis"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span><span>12 am</span></div>` });
+  const g = (G, label, unit, d) => G && (G.single ? `<p class="s">${label}</p>${num(G.to, unit, { mid: 1, d })}` :
+    `<p class="s">${label} ${G.fromYear ? 'since last year' : 'this year'}</p><div class="num mid">${G.from.toFixed(d)} → <span data-n="${G.to}" data-d="${d}">0</span><small>${unit}</small></div><p class="s"><b>${G.to >= G.from ? '+' : ''}${(G.to - G.from).toFixed(d)} ${unit}</b></p>`);
+  if (S.weight || S.height) L.push({ c: ['#087f5b', '#1864ab'], e: '🌱', h:
+    `<h1>Growing up</h1>${g(S.weight, 'Weight', u.weightUnit, 2) || ''}${g(S.height, 'Height', u.heightUnit, 1) || ''}` });
+  if (S.busy) L.push({ c: ['#7048e8', '#e64980'], e: '🎉', h:
+    `<p class="s">Busiest day</p><h1>${nice(S.busy.date + 'T12:00')}</h1><p class="s"><b>${S.busy.n} things</b> logged in 24 hours. You earned a nap.</p>` });
+  const tiles = [[F.n, 'feeds'], [Z.ms / 36e5, 'hours slept'], [D.n, 'diapers'], [T.ms / 6e4, 'tummy minutes']].filter(t => t[0]);
+  L.push({ c: ['#1d1033', '#4b2a86'], e: '💛', last: true, h:
+    `<h1>${n}’s ${S.year}</h1><div class="tiles">${tiles.map(t => `<div><b data-n="${t[0]}">0</b><span>${t[1]}</span></div>`).join('')}</div>` +
+    `<div class="row"><button class="go alt" id="replay">Replay</button><button class="go" id="again">Another year</button></div>` });
+  return L;
+}
+
+/* ---------- player ---------- */
+let SL = [], I = 0;
+function start(c, y, S) {
+  const total = S.feed.n + S.sleep.n + S.diaper.n + S.tummy.n;
+  if (!total) { $('#msg').textContent = `No logs for ${c.first_name} in ${y}. Try another year.`; $('#msg').className = 'msg err'; return; }
+  SL = buildSlides(S); I = 0;
+  $('#pick').hidden = true; $('#story').hidden = false;
+  $('#bars').innerHTML = SL.map(() => '<div class="bar"><i></i></div>').join('');
+  show(0);
+}
+function show(i) {
+  I = Math.max(0, Math.min(SL.length - 1, i));
+  const s = SL[I], st = $('#story');
+  st.style.setProperty('--a', s.c[0]); st.style.setProperty('--b', s.c[1]);
+  $('#deco').textContent = s.e || '';
+  $('#stage').innerHTML = `<div class="slide">${s.h}</div>`;
+  [...$('#bars').children].forEach((b, k) => { b.className = 'bar' + (k < I ? ' done' : k === I ? ' on' + (s.last ? ' last' : '') : ''); b.firstChild.style.animation = 'none'; b.firstChild.offsetWidth; b.firstChild.style.animation = ''; });
+  $('#stage').querySelectorAll('[data-n]').forEach(countUp);
+  const r = $('#replay'), a = $('#again');
+  if (r) r.onclick = e => { e.stopPropagation(); show(0); };
+  if (a) a.onclick = e => { e.stopPropagation(); close(); };
+}
+function countUp(el) {
+  const to = +el.dataset.n, d = +el.dataset.d || 0, t0 = performance.now(), T = 1100;
+  const step = t => { const p = Math.min(1, (t - t0) / T), v = to * (1 - Math.pow(1 - p, 3));
+    el.textContent = d ? v.toFixed(d) : fmt(v); if (p < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function close() { $('#story').hidden = true; $('#pick').hidden = false; }
+$('#close').onclick = e => { e.stopPropagation(); close(); };
+$('#bars').addEventListener('animationend', () => show(I + 1));
+
+const story = $('#story'); let downAt = 0, held = false, holdTimer;
+story.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; downAt = Date.now(); held = false; holdTimer = setTimeout(() => { held = true; story.classList.add('hold'); }, 220); });
+const up = e => {
+  clearTimeout(holdTimer); story.classList.remove('hold');
+  if (e.type === 'pointerup' && !held && downAt && !e.target.closest('button')) {
+    const x = e.clientX - story.getBoundingClientRect().left;
+    show(x < story.clientWidth * .3 ? I - 1 : I + 1);
+  }
+  downAt = 0;
+};
+story.addEventListener('pointerup', up); story.addEventListener('pointercancel', up);
+addEventListener('keydown', e => {
+  if (story.hidden) return;
+  if (e.key === 'ArrowRight' || e.key === ' ') show(I + 1);
+  if (e.key === 'ArrowLeft') show(I - 1);
+  if (e.key === 'Escape') close();
+});
+init();
+</script>
+</body>
+</html>
