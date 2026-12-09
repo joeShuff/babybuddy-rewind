@@ -56,6 +56,7 @@ button,select,input{font:inherit;color:inherit}
 h1{font-size:clamp(46px,14vw,66px);line-height:.95;font-weight:800;letter-spacing:-.035em}
 .s{font-size:21px;line-height:1.3;font-weight:600;max-width:20em}
 .s b{font-weight:800;color:var(--butter)}
+.fine{font-size:13px;opacity:.7;line-height:1.3}
 .num{font-size:clamp(88px,29vw,138px);line-height:.9;font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
 .num.mid{font-size:clamp(52px,17vw,78px)}
 .num small{font-size:.35em;letter-spacing:0;font-weight:600;margin-left:.15em}
@@ -223,6 +224,29 @@ function stats(c, y, D) {
   const span = Math.max(1, Math.ceil((last - first) / 864e5));
   const longest = s.reduce((m, x) => dur(x) > (m ? dur(m) : -1) ? x : m, null);
   const busy = top(days);
+
+  // weird facts
+  const keyed = (arr, get) => arr.reduce((o, x) => { const k = day(get(x)); o[k] = (o[k] || 0) + 1; return o; }, {});
+  const maxOf = a => a.indexOf(Math.max(...a));
+  const solids = ch.filter(x => x.solid), solidDays = keyed(solids, x => x.time);
+  const poopHrs = Array(24).fill(0), poopWk = Array(7).fill(0);
+  solids.forEach(x => { const d = new Date(x.time); poopHrs[d.getHours()]++; poopWk[d.getDay()]++; });
+  const feedTimes = f.map(x => +new Date(x.start)).sort((a, b) => a - b);
+  let gap = null;
+  for (let i = 1; i < feedTimes.length; i++) if (!gap || feedTimes[i] - feedTimes[i - 1] > gap.ms) gap = { ms: feedTimes[i] - feedTimes[i - 1], at: feedTimes[i - 1] };
+  const nights = keyed([...f.map(x => ({ t: x.start })), ...ch.map(x => ({ t: x.time }))].filter(x => new Date(x.t).getHours() < 5), x => x.t);
+  const dk = Object.keys(days).sort();
+  let streak = { n: 0 }, run = 0, runStart = null;
+  if (dk.length) for (let d = new Date(dk[0] + 'T12:00'); day(d) <= dk[dk.length - 1]; d.setDate(d.getDate() + 1)) {
+    if (solidDays[day(d)]) run = 0;
+    else { if (!run) runStart = day(d); run++; if (run > streak.n) streak = { n: run, from: runStart, to: day(d) }; }
+  }
+  const weird = {
+    solidN: solids.length, poopDay: top(solidDays),
+    poopHr: solids.length ? maxOf(poopHrs) : -1, poopWkd: solids.length ? maxOf(poopWk) : -1,
+    color: top(count(solids, 'color')), feedDay: top(keyed(f, x => x.start)), gap, worstNight: top(nights), streak,
+  };
+
   const series = (arr) => arr.filter(x => x.date).sort((a, b) => a.date.localeCompare(b.date));
   const growth = (arr, key) => {
     const a = series(arr), cur = a.filter(x => x.date.startsWith(y));
@@ -238,7 +262,7 @@ function stats(c, y, D) {
     sleep: { n: s.length, ms: s.reduce((a, x) => a + dur(x), 0), naps: s.filter(x => x.nap).length, longest },
     diaper: { n: ch.length, wet: ch.filter(x => x.wet).length, solid: ch.filter(x => x.solid).length },
     tummy: { n: t.length, ms: t.reduce((a, x) => a + dur(x), 0) },
-    hrs, busy: busy && { date: busy[0], n: busy[1] },
+    hrs, busy: busy && { date: busy[0], n: busy[1] }, weird,
     weight: growth(D.w, 'weight'), height: growth(D.h, 'height'),
   };
 }
@@ -246,16 +270,23 @@ function stats(c, y, D) {
 /* ---------- slides ---------- */
 const num = (n, label, o = {}) => `<div class="num ${o.mid ? 'mid' : ''}" data-n="${n}" data-d="${o.d || 0}">0</div>${label ? `<p class="s">${label}</p>` : ''}`;
 const chips = a => `<div class="chips">${a.filter(Boolean).map(x => `<span>${x}</span>`).join('')}</div>`;
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 function buildSlides(S) {
-  const L = [], n = S.name, u = CFG;
+  const L = [], n = S.name, u = CFG, W = S.weird, dl = k => nice(k + 'T12:00');
   L.push({ c: ['#5b2bd9', '#ff5c93'], e: '🍼', h: `<p class="s">${S.year}</p><h1>${n}’s<br>year in review</h1><p class="s">${S.born ? `The year ${n} arrived.` : 'Every feed, nap and tiny milestone.'} Tap to begin.</p>` });
   const F = S.feed;
   if (F.n) L.push({ c: ['#e8590c', '#c2255c'], e: '🍼', h:
     `<p class="s">${n} was fed</p>${num(F.n, `times. That’s about <b>${F.perDay.toFixed(1)} a day</b>.`)}` +
     chips([F.method && `mostly ${F.method[0]} (${fmt(F.method[1])})`, F.type && `${F.type[0]}`, F.amount > 0 && `${fmt(F.amount)} ${u.amountUnit} logged`, F.ms > 0 && `${fmt(F.ms / 36e5)} hours feeding`]) });
+  if (W.feedDay && W.feedDay[1] >= 8) L.push({ c: ['#c92a2a', '#e8590c'], e: '🥛', h:
+    `<p class="s">Most feeds in a single day</p>${num(W.feedDay[1], `on <b>${dl(W.feedDay[0])}</b>. Cluster-feeding champion.`)}` });
+  if (W.gap && W.gap.ms > 5 * 36e5) L.push({ c: ['#0b7285', '#364fc7'], e: '⌛', h:
+    `<p class="s">Longest stretch between feeds</p><h1>${hm(W.gap.ms)}</h1><p class="s">Starting ${nice(W.gap.at)}. Somebody got some sleep.</p>` });
   if (F.night > 4) L.push({ c: ['#1b1464', '#4a2fa8'], e: '🌙', h:
     `<p class="s">Between midnight and 5 am</p>${num(F.night, `feeds. Somebody was up for every single one.`)}` });
+  if (W.worstNight && W.worstNight[1] >= 3) L.push({ c: ['#212529', '#5f3dc4'], e: '🦉', h:
+    `<p class="s">The roughest night</p><h1>${dl(W.worstNight[0])}</h1>${num(W.worstNight[1], `feeds and changes between midnight and 5 am.`)}` });
   const Z = S.sleep;
   if (Z.n) L.push({ c: ['#0b3d91', '#1098ad'], e: '😴', h:
     `<p class="s">${n} slept</p>${num(Z.ms / 36e5, `hours logged. That’s <b>${(Z.ms / 864e5).toFixed(1)} full days</b>.`)}` +
@@ -264,12 +295,23 @@ function buildSlides(S) {
   if (D.n) L.push({ c: ['#2b8a3e', '#0b7285'], e: '🧷', h:
     `<p class="s">Diaper changes</p>${num(D.n, `That’s one every <b>${(24 * S.span / D.n).toFixed(1)} hours</b>, around the clock.`)}` +
     chips([D.wet && `${fmt(D.wet)} wet`, D.solid && `${fmt(D.solid)} solid`]) });
+  if (W.poopDay && W.poopDay[1] >= 2) L.push({ c: ['#5c3a1e', '#b5651d'], e: '💩', h:
+    `<p class="s">The day with the most poops</p><h1>${dl(W.poopDay[0])}</h1>${num(W.poopDay[1], `solid diapers in one day. A new personal best.`)}` +
+    chips([W.poopHr >= 0 && `poop o’clock: ${hrLabel(W.poopHr)}`, W.poopWkd >= 0 && `most poop-prone day: ${WEEKDAYS[W.poopWkd]}`, W.color && `favourite colour: ${W.color[0]}`]) });
+  if (W.solidN >= 10 && W.streak.n >= 2) L.push({ c: ['#364fc7', '#7048e8'], e: '🤔', h:
+    `<p class="s">The longest quiet spell</p>${num(W.streak.n, `days without a solid diaper, ${dl(W.streak.from)} to ${dl(W.streak.to)}. We noticed.`)}` });
   const T = S.tummy;
   if (T.ms > 6e4) L.push({ c: ['#c2255c', '#7048e8'], e: '💪', h:
     `<p class="s">Tummy time</p>${num(T.ms / 6e4, `minutes of getting stronger across ${fmt(T.n)} sessions.`)}` });
   const peak = S.hrs.indexOf(Math.max(...S.hrs)), mx = Math.max(...S.hrs);
   if (mx) L.push({ c: ['#d9480f', '#862e9c'], e: '⏰', h:
     `<p class="s">${n}’s busiest hour was</p><h1>${hrLabel(peak)}</h1><div class="chart">${S.hrs.map((v, i) => `<i class="${i === peak ? 'pk' : ''}" style="--h:${v / mx * 100}%;--n:${i}"></i>`).join('')}</div><div class="axis"><span>12 am</span><span>6 am</span><span>12 pm</span><span>6 pm</span><span>12 am</span></div>` });
+  const stack = D.n * 0.03, workdays = F.ms / 36e5 / 8;
+  if (D.n >= 20) L.push({ c: ['#9c36b5', '#e8590c'], e: '🦒', h:
+    `<p class="s">Fun math</p>` +
+    `<p class="s">Stacked up, ${n}’s diapers would stand about <b>${stack.toFixed(1)} m</b> tall. That’s <b>${(stack / 5.5).toFixed(1)} giraffes</b>.</p>` +
+    (workdays >= 0.5 ? `<p class="s">Time spent feeding adds up to <b>${workdays.toFixed(1)} full work days</b>.</p>` : '') +
+    `<p class="fine">Assuming 3 cm per diaper, 5.5 m per giraffe and 8-hour work days.</p>` });
   const g = (G, label, unit, d) => G && (G.single ? `<p class="s">${label}</p>${num(G.to, unit, { mid: 1, d })}` :
     `<p class="s">${label} ${G.fromYear ? 'since last year' : 'this year'}</p><div class="num mid">${G.from.toFixed(d)} → <span data-n="${G.to}" data-d="${d}">0</span><small>${unit}</small></div><p class="s"><b>${G.to >= G.from ? '+' : ''}${(G.to - G.from).toFixed(d)} ${unit}</b></p>`);
   if (S.weight || S.height) L.push({ c: ['#087f5b', '#1864ab'], e: '🌱', h:
