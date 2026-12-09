@@ -11,19 +11,24 @@
  font-family:"Bricolage Grotesque",ui-rounded,"Segoe UI",system-ui,sans-serif}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:var(--plum);color:var(--ink);-webkit-tap-highlight-color:transparent}
-body{display:flex;align-items:center;justify-content:center;overflow:hidden}
-button,select{font:inherit;color:inherit}
-/* picker */
+body{display:flex;align-items:center;justify-content:center;overflow:auto}
+button,select,input{font:inherit;color:inherit}
+/* picker + settings */
 .pick{width:min(420px,100%);padding:32px 28px;display:flex;flex-direction:column;gap:18px;
  padding-top:max(32px,env(safe-area-inset-top));padding-bottom:max(32px,env(safe-area-inset-bottom))}
 .pick h1{font-size:clamp(44px,13vw,64px);line-height:.95;font-weight:800;letter-spacing:-.03em}
 .pick p{opacity:.75;font-size:17px;line-height:1.4}
 .pick label{display:flex;flex-direction:column;gap:6px;font-size:15px;opacity:.9}
-.pick select{appearance:none;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.25);border-radius:14px;padding:14px 16px;font-size:20px;font-weight:600}
+.pick select,.pick input{appearance:none;width:100%;background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.25);border-radius:14px;padding:14px 16px;font-size:20px;font-weight:600}
+.pick input{font-size:18px}
+.pick input::placeholder{color:rgba(255,255,255,.5);font-weight:400}
 .pick select option{color:#000}
+.units{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.units label{font-size:13px}.units input{font-size:16px;padding:10px 12px}
 .go{margin-top:6px;border:0;border-radius:999px;padding:18px 24px;font-size:20px;font-weight:800;background:var(--butter);color:var(--plum);cursor:pointer}
 .go:disabled{opacity:.5}
-.go:focus-visible,.x:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.link{background:none;border:0;text-decoration:underline;opacity:.75;font-size:15px;cursor:pointer;padding:6px;align-self:center}
+.go:focus-visible,.x:focus-visible,.link:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .msg{font-size:15px;min-height:1.4em}.msg.err{color:#ffb3b3}
 /* story */
 .story{position:relative;width:100%;max-width:440px;height:100dvh;max-height:880px;overflow:hidden;
@@ -73,13 +78,29 @@ h1{font-size:clamp(46px,14vw,66px);line-height:.95;font-weight:800;letter-spacin
 </head>
 <body>
 
-<main class="pick" id="pick">
+<main class="pick" id="pick" hidden>
   <h1>Baby Buddy<br>Rewind</h1>
   <p>Pick a little one and a year. We’ll turn the logs into a story.</p>
   <label>Child <select id="child"></select></label>
   <label>Year <select id="year"></select></label>
   <button class="go" id="play" disabled>Play rewind</button>
-  <p class="msg" id="msg">Connecting to Baby Buddy…</p>
+  <p class="msg" id="msg"></p>
+  <button class="link" id="openCfg">Connection settings</button>
+</main>
+
+<main class="pick" id="settings" hidden>
+  <h1>Connect to<br>Baby Buddy</h1>
+  <p>Saved on this server for everyone who uses this Rewind. Rewind only reads your data.</p>
+  <label>Baby Buddy URL <input id="cfgUrl" type="url" placeholder="http://babybuddy:8000" autocomplete="off" spellcheck="false"></label>
+  <label>API key <input id="cfgKey" type="password" autocomplete="off"></label>
+  <div class="units">
+    <label>Weight unit <input id="cfgW" placeholder="kg"></label>
+    <label>Height unit <input id="cfgH" placeholder="cm"></label>
+    <label>Amount unit <input id="cfgA" placeholder="ml"></label>
+  </div>
+  <button class="go" id="cfgSave">Save and connect</button>
+  <p class="msg" id="cfgMsg"></p>
+  <button class="link" id="cfgCancel" hidden>Cancel</button>
 </main>
 
 <section class="story" id="story" hidden aria-label="Rewind story">
@@ -98,6 +119,7 @@ const nice = d => new Date(d).toLocaleDateString(undefined, {month:'long', day:'
 const hrLabel = h => `${h % 12 || 12}${h < 12 ? ' am' : ' pm'}`;
 const dur = x => x.end ? Math.max(0, new Date(x.end) - new Date(x.start)) : 0;
 const hm = ms => { const m = Math.round(ms / 6e4); return m >= 60 ? `${Math.floor(m/60)}h ${m%60}m` : `${m}m`; };
+const view = id => ['pick', 'settings', 'story'].forEach(v => $('#' + v).hidden = v !== id);
 let CFG = {}, CHILDREN = [];
 
 async function api(p) {
@@ -118,17 +140,45 @@ async function all(ep, q = '') {
   }
 }
 
+/* ---------- settings ---------- */
+function openSettings() {
+  $('#cfgUrl').value = CFG.url || '';
+  $('#cfgKey').value = '';
+  $('#cfgKey').placeholder = CFG.hasKey ? 'Saved. Leave blank to keep it' : 'Paste your Baby Buddy API key';
+  $('#cfgW').value = CFG.weightUnit || 'kg'; $('#cfgH').value = CFG.heightUnit || 'cm'; $('#cfgA').value = CFG.amountUnit || 'ml';
+  $('#cfgMsg').textContent = ''; $('#cfgMsg').className = 'msg';
+  $('#cfgCancel').hidden = !CFG.configured;
+  view('settings');
+}
+$('#openCfg').onclick = openSettings;
+$('#cfgCancel').onclick = () => view('pick');
+$('#cfgSave').onclick = async () => {
+  const m = $('#cfgMsg'), btn = $('#cfgSave');
+  m.className = 'msg'; m.textContent = 'Testing connection…'; btn.disabled = true;
+  try {
+    const r = await fetch('/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      url: $('#cfgUrl').value, apiKey: $('#cfgKey').value, weightUnit: $('#cfgW').value, heightUnit: $('#cfgH').value, amountUnit: $('#cfgA').value }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'Could not save settings.');
+    $('#cfgKey').value = '';
+    await init();
+  } catch (e) { m.textContent = e.message; m.className = 'msg err'; }
+  btn.disabled = false;
+};
+
 /* ---------- picker ---------- */
 async function init() {
   const msg = $('#msg');
+  msg.className = 'msg'; msg.textContent = 'Connecting to Baby Buddy…'; $('#play').disabled = true;
   try {
     CFG = await (await fetch('/config')).json();
-    if (!CFG.configured) throw new Error('Set BABY_BUDDY_URL and BABY_BUDDY_API_KEY, then restart the container.');
+    if (!CFG.configured) return openSettings();
+    view('pick');
     CHILDREN = await all('children');
     if (!CHILDREN.length) throw new Error('No children found in Baby Buddy.');
     $('#child').innerHTML = CHILDREN.map(c => `<option value="${c.id}">${c.first_name} ${c.last_name || ''}</option>`).join('');
     fillYears(); msg.textContent = ''; $('#play').disabled = false;
-  } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }
+  } catch (e) { view('pick'); msg.textContent = e.message; msg.className = 'msg err'; }
 }
 function fillYears() {
   const c = CHILDREN.find(c => c.id == $('#child').value);
@@ -239,7 +289,7 @@ function start(c, y, S) {
   const total = S.feed.n + S.sleep.n + S.diaper.n + S.tummy.n;
   if (!total) { $('#msg').textContent = `No logs for ${c.first_name} in ${y}. Try another year.`; $('#msg').className = 'msg err'; return; }
   SL = buildSlides(S); I = 0;
-  $('#pick').hidden = true; $('#story').hidden = false;
+  view('story');
   $('#bars').innerHTML = SL.map(() => '<div class="bar"><i></i></div>').join('');
   show(0);
 }
@@ -261,7 +311,7 @@ function countUp(el) {
     el.textContent = d ? v.toFixed(d) : fmt(v); if (p < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
-function close() { $('#story').hidden = true; $('#pick').hidden = false; }
+function close() { view('pick'); }
 $('#close').onclick = e => { e.stopPropagation(); close(); };
 $('#bars').addEventListener('animationend', () => show(I + 1));
 
