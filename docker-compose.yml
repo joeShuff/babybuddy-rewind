@@ -1,21 +1,26 @@
 services:
   baby-buddy-rewind:
-    build: .
+    image: ghcr.io/joeshuff/babybuddy-rewind:latest
+    # To build from source instead, comment out `image` above and uncomment:
+    # build: .
     container_name: baby-buddy-rewind
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "${PORT:-3000}:3000"
     environment:
       # Where Baby Buddy is reachable FROM this container
-      BABY_BUDDY_URL: "http://babybuddy:8000"
-      # Baby Buddy > your user menu > Settings > API key
-      BABY_BUDDY_API_KEY: "paste-your-key-here"
-      # Units shown on the growth slide (Baby Buddy stores plain numbers)
-      WEIGHT_UNIT: "kg"
-      HEIGHT_UNIT: "cm"
-      AMOUNT_UNIT: "ml"
-    # If Baby Buddy runs in another compose project, join its network:
-    # networks: [babybuddy_default]
+      BABY_BUDDY_URL: ${BABY_BUDDY_URL:?Set BABY_BUDDY_URL in .env}
+      # Baby Buddy > user menu > Settings > API key
+      BABY_BUDDY_API_KEY: ${BABY_BUDDY_API_KEY:?Set BABY_BUDDY_API_KEY in .env}
+      # Units shown on the slides (Baby Buddy stores plain numbers)
+      WEIGHT_UNIT: ${WEIGHT_UNIT:-kg}
+      HEIGHT_UNIT: ${HEIGHT_UNIT:-cm}
+      AMOUNT_UNIT: ${AMOUNT_UNIT:-ml}
+    # If Baby Buddy runs in another compose project, join its network
+    # (use that project's network name; see `docker network ls`):
+    # networks:
+    #   - babybuddy
 # networks:
-#   babybuddy_default:
+#   babybuddy:
 #     external: true
+#     name: babybuddy_default
